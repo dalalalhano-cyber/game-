@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>محطة الأعماق</title>
+<title>سرعة البديهة</title>
 <style>
 body{margin:0;background:#06171f;color:#e4f1ef;font:18px/1.6 system-ui,sans-serif;text-align:center}
 canvas{display:block;margin:auto;width:100%;max-width:min(520px,62vh);background:#0f5468;border-radius:20px;touch-action:none}
@@ -15,9 +15,9 @@ button{background:#ffb703;color:#0d2b36;font-weight:700}button:disabled{opacity:
 </style>
 </head>
 <body>
-<div id="s">محطة الأعماق</div>
+<div id="s">سرعة البديهة</div>
 <canvas id="c" width="500" height="600"></canvas>
-<button id="use" disabled>المهمة</button><button id="rep" disabled>أبلغ</button><button id="kill" hidden>هاجم</button>
+<button id="use" disabled>المهمة</button><button id="rep" disabled>أبلغ</button><button id="kill" hidden>جمّد</button>
 <div id="m"><div id="b"></div></div>
 <script>
 const DB='https://homam-alhano-default-rtdb.europe-west1.firebasedatabase.app/station';
@@ -35,21 +35,22 @@ function btn(t,f,p=$('b')){const b=document.createElement('button');b.textConten
 const live=()=>Object.keys(P).filter(k=>P[k].r==G.r&&P[k].alive);
 const inGame=()=>G.phase!='lobby'&&P[id]&&P[id].r==G.r;
 
-function win(){const t=busy;hide();me.tasks=me.tasks.filter(x=>x!=t);send('/p/'+id,{done:3-me.tasks.length})}
+function win(){const t=busy;hide();me.tasks=me.tasks.filter(x=>x!=t);send('/p/'+id,{done:4-me.tasks.length})}
 function task(t){
  busy=t;const close=()=>btn('إغلاق',hide);
  if(t.k==0){
   show('<h3>ذاكرة السونار</h3><p id="h">احفظ الترتيب</p>','task');
-  const q=[R(4),R(4),R(4),R(4)];let n=0,s=0;
-  const bs=['🔵','🟢','🟣','🟠'].map((e,i)=>btn(e,()=>{if(s<8)return;if(q[n]!=i){n=0;$('h').textContent='خطأ، أعد';return}if(++n==4)win()}));
-  timers.push(setInterval(()=>{bs.forEach(b=>b.style.background='');if(s<8){if(s%2==0)bs[q[s/2]].style.background='#fff';s++}else if(!n)$('h').textContent='كرّر الترتيب'},450));
+  const q=[...Array(6)].map(()=>R(4));let n=0,s=0;
+  const bs=['🔵','🟢','🟣','🟠'].map((e,i)=>btn(e,()=>{if(s<12)return;if(q[n]!=i){n=0;$('h').textContent='خطأ، أعد';return}if(++n==6)win()}));
+  timers.push(setInterval(()=>{bs.forEach(b=>b.style.background='');if(s<12){if(s%2==0)bs[q[s/2]].style.background='#fff';s++}else if(!n)$('h').textContent='كرّر الترتيب'},450));
  }else if(t.k==1){
-  show('<h3>ضبط الضغط</h3><p id="h">أوقف الرقم بين 40 و60</p><h1 id="v"></h1>','task');
-  let v=0,dir=1;timers.push(setInterval(()=>{v+=dir;if(v>=100||v<=0)dir=-dir;$('v').textContent=v},22));
-  btn('أوقف',()=>{if(v>=40&&v<=60)win();else $('h').textContent='حاول مرة أخرى'});
+  show('<h3>ضبط الضغط</h3><p id="h">أوقف الرقم بين 44 و56</p><h1 id="v"></h1>','task');
+  let v=0,dir=1;timers.push(setInterval(()=>{v+=dir;if(v>=100||v<=0)dir=-dir;$('v').textContent=v},15));
+  btn('أوقف',()=>{if(v>=44&&v<=56)win();else $('h').textContent='حاول مرة أخرى'});
  }else{
-  show('<h3>صيد القناديل</h3><p id="h">المس 6 قناديل</p>','task');
-  let n=0;btn('🪼',b=>{if(++n==6)return win();b.style.marginInlineStart=R(200)+'px';b.style.marginTop=R(100)+'px';$('h').textContent=n+' من 6'});
+  show('<h3>صيد القناديل</h3><p id="h">المس 8 قناديل بسرعة، ثانية لكل واحد</p>','task');
+  let n=0,at=Date.now();const move=b=>{at=Date.now();b.style.marginInlineStart=R(200)+'px';b.style.marginTop=R(100)+'px';$('h').textContent=n+' من 8'};
+  const j=btn('🪼',b=>{if(++n==8)return win();move(b)});timers.push(setInterval(()=>{if(n&&Date.now()-at>1000){n=0;move(j)}},100));
  }
  close();
 }
@@ -80,7 +81,7 @@ function hostWork(now,ids){
  if(!alive.includes(G.bad))return end('فاز الغوّاصون!');
  if(crew.length<=1)return end('فاز المتسلّل!');
  const humans=crew.filter(k=>!bot(k));
- if(humans.length&&humans.every(k=>P[k].done>=3))return end('أُنجزت المهام، فاز الغوّاصون!');
+ if(humans.length&&humans.every(k=>P[k].done>=4))return end('أُنجزت المهام، فاز الغوّاصون!');
  if(G.phase=='meet'){
   if(!meetAt)meetAt=Date.now();
   if(alive.every(k=>P[k].vote)||Date.now()-meetAt>45000){
@@ -107,8 +108,8 @@ function startGame(people){
 let round=0;
 function render(ids){
  if(G.phase=='lobby')ids=ids.filter(k=>!bot(k));
- if(inGame()&&round!=G.r){round=G.r;hide();cool=Date.now()+15000;Object.assign(me,{x:250,y:300,tx:250,ty:300});me.tasks=[...rooms.keys()].sort(()=>Math.random()-.5).slice(0,3).map((i,k)=>({r:rooms[i],k}));
-  show(G.bad==id?'<h2>أنت المتسلّل 🤫</h2>':'<h2>أنت غوّاص</h2><p>أنجز 3 مهام</p>','role');btn('فهمت',hide)}
+ if(inGame()&&round!=G.r){round=G.r;hide();cool=Date.now()+15000;Object.assign(me,{x:250,y:300,tx:250,ty:300});me.tasks=[...rooms.keys()].sort(()=>Math.random()-.5).slice(0,4).map((i,k)=>({r:rooms[i],k}));
+  show(G.bad==id?'<h2>أنت المتسلّل 🤫</h2>':'<h2>أنت غوّاص</h2><p>أنجز 4 مهام</p>','role');btn('فهمت',hide)}
  if(G.phase=='lobby'){
   const key='lobby'+ids.map(k=>k+P[k].n+!!friends[k])+G.msg;if(ui==key)return;
   hide();show(`<h3>${esc(G.msg||'غرفة الانتظار')}</h3><p>المتصلون: ${ids.length} (يكفي شخص واحد)</p>`,key);
@@ -154,17 +155,22 @@ function draw(now){
  $('use').disabled=!(playing()&&G.bad!=id&&me.tasks?.some(t=>Math.hypot(me.x-t.r[1],me.y-t.r[2])<50));
  $('rep').disabled=!(p&&Object.values(P).some(o=>o.body&&d(o,me)<70));
  $('kill').hidden=!(p&&G.bad==id);$('kill').disabled=Date.now()<cool||!target();
- $('s').textContent=playing()?(alive?'':'👻 أنت شبح. ')+(G.note||(G.bad==id?'أنت المتسلّل':'مهامك عند ❗')):'محطة الأعماق';
- g2.clearRect(0,0,500,600);g2.textAlign='center';g2.font='18px system-ui';
- rooms.forEach(r=>{g2.fillStyle='#fff2';g2.beginPath();g2.arc(r[1],r[2],65,0,7);g2.fill();g2.fillStyle='#fff';g2.fillText(r[0]+(G.bad!=id&&me.tasks?.some(t=>t.r==r)?' ❗':''),r[1],r[2]-40)});
+ $('s').textContent=playing()?(alive?'':'👻 أنت شبح. ')+(G.note||(G.bad==id?'أنت المتسلّل':'مهامك عند ❗')):'سرعة البديهة';
+ const bg=g2.createLinearGradient(0,0,0,600);bg.addColorStop(0,'#1b8ca6');bg.addColorStop(1,'#04202e');g2.fillStyle=bg;g2.fillRect(0,0,500,600);
+ g2.fillStyle='#ffffff10';for(let i=0;i<4;i++){g2.beginPath();g2.moveTo(60+i*130,0);g2.lineTo(100+i*130,0);g2.lineTo(40+i*130,600);g2.lineTo(-50+i*130,600);g2.fill()}
+ g2.strokeStyle='#2fbf8f88';g2.lineWidth=7;for(let x=15;x<500;x+=47){g2.beginPath();g2.moveTo(x,600);g2.quadraticCurveTo(x+Math.sin(now/900+x)*25,560,x,520+x%40);g2.stroke()}
+ g2.strokeStyle='#ffffff55';g2.lineWidth=1;for(let i=0;i<30;i++){g2.beginPath();g2.arc((i*83)%500+Math.sin(now/700+i)*6,600-(now/25+i*61)%620,2+i%4,0,7);g2.stroke()}
+ g2.strokeStyle='#8ee3f555';g2.lineWidth=10;g2.beginPath();rooms.forEach(r=>{g2.moveTo(250,300);g2.lineTo(r[1],r[2])});g2.stroke();
+ g2.textAlign='center';g2.font='18px system-ui';
+ rooms.forEach(r=>{g2.fillStyle='#0b3547dd';g2.strokeStyle='#8ee3f5';g2.lineWidth=3;g2.beginPath();g2.arc(r[1],r[2],65,0,7);g2.fill();g2.stroke();g2.font='30px system-ui';g2.fillStyle='#fff';g2.fillText(['🔬','⚙️','🪼','📡','🔋','🍲'][rooms.indexOf(r)],r[1],r[2]+30);g2.font='18px system-ui';g2.fillText(r[0]+(G.bad!=id&&me.tasks?.some(t=>t.r==r)?' ❗':''),r[1],r[2]-40)});
  if(!playing())return;
  Object.entries(P).forEach(([k,o])=>{
   if(o.r!=G.r)return;
-  if(o.body)g2.fillText('💀',o.x,o.y);
+  if(o.body)g2.fillText('🧊',o.x,o.y);
   if(!o.alive)return;
   const q=k==id?me:o;g2.fillStyle=k==id?'#ffb703':'#b388eb';g2.beginPath();g2.arc(q.x,q.y,16,0,7);g2.fill();g2.fillStyle='#fff';g2.fillText(o.n,q.x,q.y+34)});
 }
-show('<h2>محطة الأعماق</h2><p>اكتب اسمًا مستعارًا</p><input id="nm" maxlength="12">','name');
+show('<h2>سرعة البديهة</h2><p>اكتب اسمًا مستعارًا</p><input id="nm" maxlength="12">','name');
 $('nm').value=get('nm','');
 btn('العب',()=>{name=$('nm').value.trim();if(!name)return;put('nm',name);hide();loop()});
 requestAnimationFrame(draw);
