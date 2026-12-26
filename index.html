@@ -20,38 +20,40 @@ button{background:#ffb703;color:#0d2b36;font-weight:700}button:disabled{opacity:
 <button id="use" disabled>المهمة</button><button id="rep" disabled>أبلغ</button><button id="kill" hidden>جمّد</button>
 <div id="m"><div id="b"></div></div>
 <script>
+(()=>{'use strict';
 const DB='https://homam-alhano-default-rtdb.europe-west1.firebasedatabase.app/station';
 const $=i=>document.getElementById(i),g2=$('c').getContext('2d'),R=n=>Math.random()*n|0;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}},put=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch{}};
 let id=get('id');if(!id){id='p'+Date.now().toString(36)+R(1e6);put('id',id)}
-let friends=get('fr',{}),P={},G={phase:'lobby'},me={x:250,y:300,tx:250,ty:300},name='',ui='',busy=null,cool=0,meetAt=0,timers=[];
+let friends=get('fr',{}),P={},G={phase:'lobby'},me={x:250,y:300,tx:250,ty:300},name='',ui='',busy=null,cool=0,meetAt=0,wait=0,timers=[];
 const rooms=[['المختبر',90,90],['غرفة الضغط',410,90],['مرصد القناديل',90,300],['السونار',410,300],['المولّد',90,510],['المطبخ',410,510]];
 const send=(path,data,method='PATCH')=>fetch(DB+path+'.json',{method,body:JSON.stringify(data)}).then(r=>{if(!r.ok)throw r});
 const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function show(h,key){ui=key;$('m').hidden=false;$('b').innerHTML=h}
 function hide(){timers.forEach(clearInterval);timers=[];busy=null;ui='';$('m').hidden=true}
-function btn(t,f,p=$('b')){const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);p.append(b);return b}
+function btn(t,f,p=$('b')){const b=document.createElement('button');b.textContent=t;b.onclick=e=>{if(e.isTrusted)f(b)};p.append(b);return b}
 const live=()=>Object.keys(P).filter(k=>P[k].r==G.r&&P[k].alive);
 const inGame=()=>G.phase!='lobby'&&P[id]&&P[id].r==G.r;
 
 const L=()=>Math.min(G.lvl||1,100),D=()=>1+Math.floor((L()-1)/11);
-function win(){const t=busy;hide();me.tasks=me.tasks.filter(x=>x!=t);send('/p/'+id,{done:4-me.tasks.length})}
+function win(){const t=busy;if(!t)return;hide();me.tasks=me.tasks.filter(x=>x!=t);send('/p/'+id,{done:4-me.tasks.length})}
 function task(t){
- busy=t;const close=()=>btn('إغلاق',hide);
+ if(Date.now()<wait)return;
+ busy=t;const close=()=>btn('إغلاق',()=>{wait=Date.now()+3000;hide()});
  if(t.k==0){
   show('<h3>ذاكرة السونار</h3><p id="h">احفظ الترتيب</p>','task');
-  const q=[...Array(Math.min(3+D(),10))].map(()=>R(4));let n=0,s=0;
-  const bs=['🔵','🟢','🟣','🟠'].map((e,i)=>btn(e,()=>{if(s<q.length*2)return;if(q[n]!=i){n=0;$('h').textContent='خطأ، أعد';return}if(++n==q.length)win()}));
-  timers.push(setInterval(()=>{bs.forEach(b=>b.style.background='');if(s<q.length*2){if(s%2==0)bs[q[s/2]].style.background='#fff';s++}else if(!n)$('h').textContent='كرّر الترتيب'},450));
+  const len=Math.min(3+D(),10),make=()=>[...Array(len)].map(()=>R(4));let q=make(),n=0,s=0;
+  const bs=['🔵','🟢','🟣','🟠'].map((e,i)=>btn(e,()=>{if(s<=len*2)return;if(q[n]!=i){q=make();n=0;s=0;$('h').textContent='خطأ، احفظ ترتيبًا جديدًا';return}if(++n==len)win()}));
+  timers.push(setInterval(()=>{bs.forEach(b=>b.style.background='');if(s<len*2){if(s%2==0)bs[q[s/2]].style.background='#fff';s++}else if(s==len*2){s++;[...bs].sort(()=>Math.random()-.5).forEach(b=>$('b').append(b));$('h').textContent='كرّر الترتيب'}},450));
  }else if(t.k==1){
   const w=Math.max(3,11-D());show(`<h3>ضبط الضغط</h3><p id="h">أوقف الرقم بين ${50-w} و${50+w}</p><h1 id="v"></h1>`,'task');
-  let v=0,dir=1;timers.push(setInterval(()=>{v+=dir;if(v>=100||v<=0)dir=-dir;$('v').textContent=v},Math.max(7,22-.15*L())));
-  btn('أوقف',()=>{if(v>=50-w&&v<=50+w)win();else $('h').textContent='حاول مرة أخرى'});
+  let v=0,dir=1,stop=0;timers.push(setInterval(()=>{if(Date.now()<stop)return;v+=dir;if(v>=100||v<=0)dir=-dir;$('v').textContent=v},Math.max(7,22-.15*L())));
+  btn('أوقف',()=>{if(Date.now()<stop)return;if(v>=50-w&&v<=50+w)win();else{stop=Date.now()+1500;$('h').textContent='خطأ، انتظر قليلًا'}});
  }else{
   const goal=5+D(),limit=1408-8*L();show(`<h3>صيد القناديل</h3><p id="h">المس ${goal} قناديل بسرعة</p>`,'task');
-  let n=0,at=Date.now();const move=b=>{at=Date.now();b.style.marginInlineStart=R(200)+'px';b.style.marginTop=R(100)+'px';$('h').textContent=n+' من '+goal};
-  const j=btn('🪼',b=>{if(++n==goal)return win();move(b)});timers.push(setInterval(()=>{if(n&&Date.now()-at>limit){n=0;move(j)}},100));
+  let n=0,at=0;const move=b=>{at=Date.now();b.style.marginInlineStart=R(200)+'px';b.style.marginTop=R(100)+'px';$('h').textContent=n+' من '+goal};
+  const j=btn('🪼',b=>{if(Date.now()-at<150){n=0;return move(b)}if(++n==goal)return win();move(b)});timers.push(setInterval(()=>{if(n&&Date.now()-at>limit){n=0;move(j)}},100));
  }
  close();
 }
@@ -78,7 +80,7 @@ function hostWork(now,ids){
  live().filter(bot).forEach(k=>{P[k].goal=goals[k]});
  botWork();live().filter(bot).forEach(k=>goals[k]=P[k].goal);
  const alive=live().filter(k=>ids.includes(k)),crew=alive.filter(k=>k!=G.bad);
- const end=msg=>send('/g',{phase:'lobby',lvl:msg.includes('المتسلّل!')?L():Math.min(L()+1,100),msg:msg+' المتسلّل كان: '+(P[G.bad]?.n||'؟')},'PUT');
+ const end=msg=>send('/g',{phase:'lobby',lvl:msg.includes('المتسلّل!')!=bot(G.bad)?Math.min(L()+1,100):L(),msg:msg+' المتسلّل كان: '+(P[G.bad]?.n||'؟')},'PUT');
  if(!alive.includes(G.bad))return end('فاز الغوّاصون!');
  if(crew.length<=1)return end('فاز المتسلّل!');
  const humans=crew.filter(k=>!bot(k));
@@ -97,9 +99,8 @@ function hostWork(now,ids){
  }
 }
 function startGame(people){
- const bots=[...Array(Math.max(0,5-people.length)).keys()].map(i=>'zbot'+i);
- if(people.length>=3)bots.length=0;
- const ids=[...people,...bots],pool=bots.length?bots:people;
+ const bots=[...Array(Math.max(1,5-people.length)).keys()].map(i=>'zbot'+i);
+ const ids=[...people,...bots],pool=Math.random()<.5?people:bots;
  const r=Date.now(),up={g:{phase:'play',lvl:L(),r,bad:pool[R(pool.length)]}};
  bots.forEach((k,i)=>Object.assign(up,{['p/'+k+'/n']:'آلي '+(i+1),['p/'+k+'/x']:250,['p/'+k+'/y']:300,['p/'+k+'/t']:{'.sv':'timestamp'}}));
  ids.forEach(k=>Object.assign(up,{['p/'+k+'/r']:r,['p/'+k+'/alive']:true,['p/'+k+'/done']:0,['p/'+k+'/vote']:null,['p/'+k+'/body']:null}));
@@ -143,10 +144,10 @@ async function loop(){
 
 const playing=()=>inGame()&&G.phase=='play';
 const target=()=>live().find(k=>k!=id&&d(P[k],me)<55);
-$('use').onclick=()=>{const t=me.tasks?.find(t=>Math.hypot(me.x-t.r[1],me.y-t.r[2])<50);if(t)task(t)};
-$('rep').onclick=()=>send('/g',{phase:'meet'});
-$('kill').onclick=()=>{const k=target();if(k){cool=Date.now()+20000;send('/p/'+k,{alive:false,body:true})}};
-$('c').onpointerdown=e=>{const r=$('c').getBoundingClientRect();me.tx=(e.clientX-r.left)*500/r.width;me.ty=(e.clientY-r.top)*600/r.height};
+$('use').onclick=e=>{if(!e.isTrusted)return;const t=me.tasks?.find(t=>Math.hypot(me.x-t.r[1],me.y-t.r[2])<50);if(t)task(t)};
+$('rep').onclick=e=>{if(e.isTrusted)send('/g',{phase:'meet'})};
+$('kill').onclick=e=>{const k=target();if(e.isTrusted&&k&&Date.now()>=cool){cool=Date.now()+20000;send('/p/'+k,{alive:false,body:true})}};
+$('c').onpointerdown=e=>{if(!e.isTrusted)return;const r=$('c').getBoundingClientRect();me.tx=(e.clientX-r.left)*500/r.width;me.ty=(e.clientY-r.top)*600/r.height};
 let last=0;
 function draw(now){
  const dt=Math.min((now-last)/1000,.05);last=now;requestAnimationFrame(draw);
@@ -165,16 +166,17 @@ function draw(now){
  g2.textAlign='center';g2.font='18px system-ui';
  rooms.forEach(r=>{g2.fillStyle='#0b3547dd';g2.strokeStyle='#8ee3f5';g2.lineWidth=3;g2.beginPath();g2.arc(r[1],r[2],65,0,7);g2.fill();g2.stroke();g2.font='30px system-ui';g2.fillStyle='#fff';g2.fillText(['🔬','⚙️','🪼','📡','🔋','🍲'][rooms.indexOf(r)],r[1],r[2]+30);g2.font='18px system-ui';g2.fillText(r[0]+(G.bad!=id&&me.tasks?.some(t=>t.r==r)?' ❗':''),r[1],r[2]-40)});
  if(!playing())return;
- Object.entries(P).forEach(([k,o])=>{
+ Object.entries(P).forEach(([k,o],i)=>{
   if(o.r!=G.r)return;
   if(o.body)g2.fillText('🧊',o.x,o.y);
   if(!o.alive)return;
-  const q=k==id?me:o;g2.fillStyle=k==id?'#ffb703':'#b388eb';g2.beginPath();g2.arc(q.x,q.y,16,0,7);g2.fill();g2.fillStyle='#fff';g2.fillText(o.n,q.x,q.y+34)});
+  const q=k==id?me:o;g2.fillStyle=k==id?'#ffb703':'#b388eb';g2.beginPath();g2.arc(q.x,q.y,16,0,7);g2.fill();g2.fillStyle='#fff';g2.fillText(o.n,q.x,q.y+34+(i%3)*18)});
 }
 show('<h2>سرعة البديهة</h2><p>اكتب اسمًا مستعارًا</p><input id="nm" maxlength="12">','name');
 $('nm').value=get('nm','');
 btn('العب',()=>{name=$('nm').value.trim();if(!name)return;put('nm',name);hide();loop()});
 requestAnimationFrame(draw);
+})();
 </script>
 </body>
 </html>
